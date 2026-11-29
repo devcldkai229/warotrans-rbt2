@@ -96,7 +96,8 @@ controller_server:
       # 2026-10-16: RViz (WSL) gửi goal luôn có yaw = 0 (17/17 goal đo được) → robot quay tại chỗ
       # tới heading giả, open-loop vọt lố + đảo chiều liên tục. π = bỏ qua heading khi đến đích.
       # Đặt lại 0.25 khi cần heading thật (docking) và nguồn goal gửi yaw đúng.
-      yaw_goal_tolerance: 0.0873    # radians (5°); was 0.15 (2026-11-13), 0.08, 0.13, earlier 3.14
+      # 2026-11-29 (operator): endpoints have no heading; arriving at the position is enough (was 0.0873 = 5 deg).
+      yaw_goal_tolerance: 6.28
 
     # Docking straight moves (warotrans_fleet/docking_navigator.py): position only. A straight run in a bay cannot
     # correct the heading; the gateway's final align step (NavigateToPose, general checker) does that.
