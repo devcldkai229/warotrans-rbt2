@@ -658,3 +658,19 @@ def test_a_backend_cancel_during_a_replan_cancel_wins():
     h.nav.finish(STATUS_CANCELED)
     assert len(h.nav.goals) == 1                # not re-sent
     assert h.recorder.results and h.recorder.results[0]["outcome"] == "CANCELED"
+
+
+def test_lab_drive_fault_stops_the_goal_and_fails_the_move():
+    """Fault Injection Lab PR-01 on a real robot: Nav2's goal is cancelled, the MOVE ends FAILED ROBOT_DRIVE_FAULT."""
+    h = Harness()
+    h.send(navigate(CMD))
+    h.nav.accept()
+    assert h.move.drive_fault("ROBOT_DRIVE_FAULT", "drive fault (lab)") == CMD
+    assert len(h.nav.cancel_requests) == 1
+    h.nav.answer_cancel(True)
+    assert h.recorder.results == []  # the robot is standing only once Nav2 says so
+    h.nav.finish(STATUS_CANCELED)
+    result = h.recorder.results[0]
+    assert result["outcome"] == "FAILED" and result["errorCode"] == "ROBOT_DRIVE_FAULT"
+    assert h.move.active_command_id is None
+    assert h.move.drive_fault("ROBOT_DRIVE_FAULT", "again") is None  # idle: nothing to stop

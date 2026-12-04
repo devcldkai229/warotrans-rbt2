@@ -57,6 +57,9 @@ if [ "$MODE" = fleet ] || [ "$MODE" = cloud ]; then
   if [ -n "${BROKER:-}" ]; then ARGS+=(mqtt_host:="$BROKER"); fi
   if [ -n "$RECORDER_URL" ]; then ARGS+=(recorder_url:="$RECORDER_URL"); fi
   if [ -n "${SIM_BATTERY_PERCENT:-}" ]; then ARGS+=(simulated_battery_percent:="$SIM_BATTERY_PERCENT"); fi
+  # EVIDENCE=false: no evidence agent (no camera recording / upload); the live camera stream stays. Lab 2026-12-02: the
+  # recording kept the Pi at load 13-16 and Nav2 timed out on its own action servers.
+  if [ "${EVIDENCE:-true}" = false ]; then ARGS+=(evidence:=false); fi
   # Lane-graph mode (ROUTE_GRAPH) was removed 2026-11-24: robot and backend must run the same traffic mode, a
   # robot in another mode was invisible to traffic (audit B6). An old ROUTE_GRAPH in the env is ignored.
   # BENCH_MODE=true: robot on a stand (wheels in the air), pose from wheel odometry, no AMCL/EKF.

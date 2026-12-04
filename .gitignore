@@ -14,3 +14,6 @@ ros2_ws/src/warotrans_rbt002_control_gateway/web/
 .DS_Store
 # vendor firmware dumps (Hiwonder, not ours to publish)
 firmware/backups/
+
+# Release branch (v1, 2026-12-04): documentation stays out of the release
+/docs/
