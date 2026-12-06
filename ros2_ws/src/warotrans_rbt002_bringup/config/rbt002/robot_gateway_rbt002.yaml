@@ -66,6 +66,10 @@ robot_gateway:
     # 2026-11-13 operator: 0.10 m / 0.15 rad, like Nav2's goal checker and the endpoints' position_tolerance.
     arrival_refine_xy_m: 0.12      # the NAVIGATE's positionTolerance (Endpoint, 0.12 m) wins when it is sent
     ignore_goal_yaw: true          # 2026-11-29: endpoints have no heading; position only, docking off
+    # 2026-12-06 (operator): 8 V motors on a 12 V pack -> never above 70 % of the motor. 70 % of the rated 1.5 rps is
+    # 1.05 rps = 0.31 m/s on the 97 mm wheels; the base clamps 1.0 rps (fleet_base.yaml). A speed set in the backend is
+    # cut to this (cruise_speed.py); none set = Nav2's tuned cruise, as before.
+    cruise_speed_max_mps: 0.30
     arrival_refine_yaw_rad: 0.0873 # 5 deg, operator 2026-11-15 (1 deg earlier that day; 0.15 before)
     docking_align_yaw_rad: 0.0873  # align step skipped when already within 5 deg
     docking_approach_lateral_m: 0.06  # half the 0.12 m endpoint tolerance

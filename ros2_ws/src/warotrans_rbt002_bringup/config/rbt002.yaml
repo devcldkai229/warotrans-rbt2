@@ -14,7 +14,8 @@
     # Host-side wheel speed clamp, rev/s of the motor output shaft (firmware does NOT clamp the serial path).
     # Must stay <= the firmware preset rps_limit of the configured motor_type.
     # motor_type 3 (JGB528 131:1 90 rpm): firmware preset rps_limit 1.1, more only saturates its PID (3.0 was the JGB37 preset of a 2026-11-15 manual trial). Fleet: 1.0 (fleet_base.yaml).
-    max_wheel_rps: 1.1
+    # 2026-12-06 (operator): 8 V motors on a 12 V pack, never above 70 % of the motor: 70 % of the rated 1.5 rps.
+    max_wheel_rps: 1.05
 
     # --- wheel geometry (metres) — 2026-11-15, docs/calibration.md §1 ---
     # VERIFIED 2026-11-18 self-calibration on the floor (LiDAR ICP ground truth, docs/calibration.md §2026-11-18):

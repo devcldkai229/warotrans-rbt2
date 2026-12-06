@@ -4,6 +4,8 @@
   ros__parameters:
     # Wheel limit for 0.30 m/s cruise: 0.30 / (pi * 0.097) = 0.98 rps. Firmware JGB528 preset caps 1.1 rps.
     # TO VERIFY in Phase 1 (max speed test): the motors are 8 V rated 90 rpm (1.5 rps) per Hiwonder wiki.
+    # 2026-12-06 (operator): 8 V motors on a 12 V pack, never above 70 % of the motor: 70 % of 1.5 rps = 1.05 rps.
+    # Keep this <= 1.05 (and the firmware PWM cap, item 10 of firmware/rrc_lite_patch, at <= 70 % duty).
     max_wheel_rps: 1.0
 
 base_controller:
