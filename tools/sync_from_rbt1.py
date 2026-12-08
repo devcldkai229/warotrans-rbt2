@@ -31,7 +31,8 @@ MAP_BUNDLES = ["map_one_v014", "map_one_v019", "map_one_v021", "map_one_v022", "
 # <src>/warotrans_simulation/scripts (not a package here: COLCON_IGNORE).
 EXTRA_FILES = ["warotrans_simulation/scripts/semantic_map_adapter.py"]
 # Robot-side tools shared by both robots (network, clock, backend discovery): copied into tools/ unchanged.
-TOOL_FILES = ["broker_discovery.py", "test_broker_discovery.py", "pi_network_setup.sh", "install_chrony.sh"]
+TOOL_FILES = ["broker_discovery.py", "test_broker_discovery.py", "pi_network_setup.sh", "install_chrony.sh",
+              "cloud.env.example", "harden_pi.sh"]
 SKIP_DIRS = {"__pycache__", ".pytest_cache", "build", "install", "log"}
 SKIP_SUFFIX = (".pyc",)
 

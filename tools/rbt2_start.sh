@@ -38,6 +38,30 @@ if [ "$MODE" = cloud ]; then
     || { echo "[rbt2_start] $CLOUD_ENV must set WARO_MQTT_HOST and WARO_RECORDER_URL"; exit 2; }
   BROKER="$WARO_MQTT_HOST"; RECORDER_URL="$WARO_RECORDER_URL"
   rm -f "$STATE"    # IoT Core has a fixed name: the broker watcher has nothing to follow
+  # Production preflight (deployment plan 8.3, same rules as RBT-001's pi_run_semantic.sh): no lab faults, no LAN /
+  # local endpoints, an explicit environment + deployment generation (the evidence agent keeps its spool per
+  # generation), the expected map, secret files only the owner can read.
+  is_local_host() {
+    local h="${1,,}"
+    [[ -z "$h" || "$h" == localhost || "$h" == *.local || "$h" == *.lan || "$h" == *.internal ]] && return 0
+    [[ "$h" =~ ^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.) ]] && return 0
+    [[ "$h" == *:* && ( "$h" == ::1 || "$h" == fe80:* || "$h" == fc* || "$h" == fd* ) ]] && return 0
+    return 1
+  }
+  require_private() {
+    local mode; mode=$(stat -c '%a' "$1") || exit 2
+    [[ "$mode" =~ ^[0-7]00$ ]] || { echo "[rbt2_start] $1 is mode $mode: chmod 600 $1"; exit 2; }
+  }
+  [ "${LAB_ENABLED:-false}" = false ] || { echo "[rbt2_start] MODE=cloud refuses LAB_ENABLED=$LAB_ENABLED"; exit 2; }
+  if is_local_host "$WARO_MQTT_HOST"; then echo "[rbt2_start] WARO_MQTT_HOST is a local/LAN address"; exit 2; fi
+  [[ "$WARO_RECORDER_URL" == https://* ]] || { echo "[rbt2_start] WARO_RECORDER_URL must be https://"; exit 2; }
+  RECORDER_HOST="${WARO_RECORDER_URL#https://}"; RECORDER_HOST="${RECORDER_HOST%%[/:]*}"
+  if is_local_host "$RECORDER_HOST"; then echo "[rbt2_start] WARO_RECORDER_URL is a local/LAN host"; exit 2; fi
+  export WARO_ENVIRONMENT="${WARO_ENVIRONMENT:-prod}"
+  [[ "$WARO_ENVIRONMENT" =~ ^[a-z0-9-]{2,16}$ ]] || { echo "[rbt2_start] WARO_ENVIRONMENT must be a short lowercase name"; exit 2; }
+  [[ "${WARO_DEPLOYMENT_GENERATION:-}" =~ ^[A-Za-z0-9._-]{1,32}$ ]]     || { echo "[rbt2_start] $CLOUD_ENV must set WARO_DEPLOYMENT_GENERATION (e.g. g1)"; exit 2; }
+  [ -n "${WARO_MAP_CODE:-}" ] || { echo "[rbt2_start] $CLOUD_ENV must set WARO_MAP_CODE"; exit 2; }
+  require_private "$CLOUD_ENV"; require_private "$WARO_MQTT_KEY_FILE"; require_private "$HOME/.config/warotrans/rbt002.env"
 fi
 if [ "$MODE" = fleet ]; then
   # The laptop's address changes with the network: resolve it at every start (60 s, then start without MQTT;
@@ -50,12 +74,18 @@ if [ "$MODE" = fleet ]; then
 fi
 if [ "$MODE" = fleet ] || [ "$MODE" = cloud ]; then
   BUNDLE=${BUNDLE:-$(ros2 pkg prefix warotrans_navigation)/share/warotrans_navigation/maps/map_one_v022}
-  echo "[rbt2_start] $MODE mode bundle=$BUNDLE broker=${BROKER:-<none>} motors=$MOTORS_ENABLED domain=$ROS_DOMAIN_ID sim_battery=${SIM_BATTERY_PERCENT:-off}"
+  if [ "$MODE" = cloud ]; then
+    BUNDLE_MAP=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['mapCode'])" "$BUNDLE/semantic_manifest.json")       || { echo "[rbt2_start] no semantic_manifest.json in $BUNDLE"; exit 2; }
+    [ "$BUNDLE_MAP" = "$WARO_MAP_CODE" ]       || { echo "[rbt2_start] bundle $BUNDLE is $BUNDLE_MAP, cloud.env expects $WARO_MAP_CODE (tools/rbt2_mode.sh cloud <bundle>)"; exit 2; }
+  fi
+  echo "[rbt2_start] $MODE mode bundle=$BUNDLE env=${WARO_ENVIRONMENT:-dev} generation=${WARO_DEPLOYMENT_GENERATION:-} broker=${BROKER:-<none>} motors=$MOTORS_ENABLED domain=$ROS_DOMAIN_ID sim_battery=${SIM_BATTERY_PERCENT:-off}"
   # ros2 launch rejects an empty "name:=" (2026-11-17: the unit restarted 2770 times on simulated_battery_percent:=),
   # so optional arguments are passed only when set.
   ARGS=(bundle:="$BUNDLE" motors_enabled:="$MOTORS_ENABLED" robot_code:="${ROBOT_CODE:-RBT-002}")
   if [ -n "${BROKER:-}" ]; then ARGS+=(mqtt_host:="$BROKER"); fi
   if [ -n "$RECORDER_URL" ]; then ARGS+=(recorder_url:="$RECORDER_URL"); fi
+  # Production camera profile (camera on 127.0.0.1, live view via the agent's outbound relay; launch file).
+  if [ "$MODE" = cloud ]; then ARGS+=(cloud_profile:=true); fi
   if [ -n "${SIM_BATTERY_PERCENT:-}" ]; then ARGS+=(simulated_battery_percent:="$SIM_BATTERY_PERCENT"); fi
   # EVIDENCE=false: no evidence agent (no camera recording / upload); the live camera stream stays. Lab 2026-12-02: the
   # recording kept the Pi at load 13-16 and Nav2 timed out on its own action servers.

@@ -42,6 +42,23 @@ def gateway_params_with_simulated_battery(params_file: str, percent: float, out_
     return path
 
 
+def cloud_profile_overrides(env=None):
+    """Production (MODE=cloud) camera + evidence settings, deployment plan 8.2: the camera's HTTP server on 127.0.0.1
+    only (the live view leaves through the evidence agent's outbound relay, never an open port) and a profile sized for
+    the Internet uplink. Values from cloud.env (WARO_CAMERA_*, WARO_SPOOL_QUOTA_GB, WARO_UPLOAD_MBYTES_PER_S); the agent's
+    recording metadata follows the camera. Returns (camera parameters, evidence agent parameters)."""
+    env = os.environ if env is None else env
+    width = int(env.get("WARO_CAMERA_WIDTH", "640"))
+    height = int(env.get("WARO_CAMERA_HEIGHT", "480"))
+    fps = int(env.get("WARO_CAMERA_FPS", "8"))
+    quality = int(env.get("WARO_CAMERA_QUALITY", "70"))
+    camera = {"host": "127.0.0.1", "width": width, "height": height, "framerate": fps, "quality": quality}
+    agent = {"width": width, "height": height, "framerate": fps,
+             "quota_gb": float(env.get("WARO_SPOOL_QUOTA_GB", "2.0")),
+             "upload_rate_limit_mbytes_per_s": float(env.get("WARO_UPLOAD_MBYTES_PER_S", "0.5"))}
+    return camera, agent
+
+
 def _setup(context):
     lc = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     bundle = os.path.expanduser(lc("bundle"))
@@ -116,9 +133,10 @@ def _setup(context):
             PythonLaunchDescriptionSource(os.path.join(loc, "launch", "localization.launch.py")),
             launch_arguments={"map": os.path.join(bundle, "map.yaml"), "autostart": "true",
                               "amcl_params_file": cfg("amcl_rbt002.yaml")}.items()))
+    camera_cloud, agent_cloud = cloud_profile_overrides() if lc("cloud_profile").lower() == "true" else ({}, {})
     if lc("camera").lower() == "true":
         actions.append(Node(package="warotrans_camera", executable="camera_stream", name="camera_stream",
-                            output="screen", parameters=params))
+                            output="screen", parameters=params + ([camera_cloud] if camera_cloud else [])))
     if ekf:
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(loc, "launch", "ekf.launch.py")),
@@ -169,7 +187,7 @@ def _setup(context):
                                 output="screen",
                                 parameters=[cfg("evidence_agent_rbt002.yaml"),
                                             {"recorder_url": lc("recorder_url").strip() or f"http://{mqtt_host}:5095",
-                                             "robot_code": lc("robot_code")}]))
+                                             "robot_code": lc("robot_code"), **agent_cloud}]))
     else:
         actions.append(LogInfo(msg="[rbt002 fleet] mqtt_host empty: robot_gateway NOT started (no backend link)"))
     return actions
@@ -189,6 +207,8 @@ def generate_launch_description():
         DeclareLaunchArgument("bench_initial_yaw", default_value="0.0"),
         DeclareLaunchArgument("camera", default_value="true"),
         DeclareLaunchArgument("evidence", default_value="true"),
+        DeclareLaunchArgument("cloud_profile", default_value="false",
+                              description="production camera profile: camera on 127.0.0.1, sized for the uplink"),
         DeclareLaunchArgument("nav_start_delay_sec", default_value="12.0"),
         DeclareLaunchArgument("calibration_file", default_value="~/.config/warotrans/rbt002_calibration.yaml"),
         DeclareLaunchArgument("mqtt_host", default_value="", description="MQTT broker (backend laptop)"),
