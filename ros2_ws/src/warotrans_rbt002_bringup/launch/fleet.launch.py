@@ -59,6 +59,21 @@ def cloud_profile_overrides(env=None):
     return camera, agent
 
 
+def node_keyed_params(node: str, values: dict, out_dir: str | None = None) -> str:
+    """A params file "<node>: ros__parameters: values". A plain dict reaches the node as a "/**" wildcard section,
+    which loses to a node-keyed section of an earlier file (rbt002.yaml "camera_stream:" 1280x720@15): the camera
+    then recorded 1280x720@15 while the agent declared the cloud 640x480@8, and the Recorder mapped every chunk to
+    twice its real length (R091226001: video missing or at the wrong moment). Returns the file's path."""
+    import tempfile
+
+    import yaml
+
+    fd, path = tempfile.mkstemp(prefix=f"{node}_override_", suffix=".yaml", dir=out_dir)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        yaml.safe_dump({node: {"ros__parameters": dict(values)}}, f, sort_keys=False)
+    return path
+
+
 def _setup(context):
     lc = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     bundle = os.path.expanduser(lc("bundle"))
@@ -136,7 +151,9 @@ def _setup(context):
     camera_cloud, agent_cloud = cloud_profile_overrides() if lc("cloud_profile").lower() == "true" else ({}, {})
     if lc("camera").lower() == "true":
         actions.append(Node(package="warotrans_camera", executable="camera_stream", name="camera_stream",
-                            output="screen", parameters=params + ([camera_cloud] if camera_cloud else [])))
+                            output="screen",
+                            parameters=params + ([node_keyed_params("camera_stream", camera_cloud)]
+                                                 if camera_cloud else [])))
     if ekf:
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(loc, "launch", "ekf.launch.py")),
@@ -186,8 +203,9 @@ def _setup(context):
             actions.append(Node(package="warotrans_evidence_agent", executable="evidence_agent", name="evidence_agent",
                                 output="screen",
                                 parameters=[cfg("evidence_agent_rbt002.yaml"),
-                                            {"recorder_url": lc("recorder_url").strip() or f"http://{mqtt_host}:5095",
-                                             "robot_code": lc("robot_code"), **agent_cloud}]))
+                                            node_keyed_params("evidence_agent", {
+                                                "recorder_url": lc("recorder_url").strip() or f"http://{mqtt_host}:5095",
+                                                "robot_code": lc("robot_code"), **agent_cloud})]))
     else:
         actions.append(LogInfo(msg="[rbt002 fleet] mqtt_host empty: robot_gateway NOT started (no backend link)"))
     return actions
