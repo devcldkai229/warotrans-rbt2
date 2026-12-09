@@ -52,7 +52,8 @@ if [ "$MODE" = cloud ]; then
     local mode; mode=$(stat -c '%a' "$1") || exit 2
     [[ "$mode" =~ ^[0-7]00$ ]] || { echo "[rbt2_start] $1 is mode $mode: chmod 600 $1"; exit 2; }
   }
-  [ "${LAB_ENABLED:-false}" = false ] || { echo "[rbt2_start] MODE=cloud refuses LAB_ENABLED=$LAB_ENABLED"; exit 2; }
+  # Lab faults in cloud mode only when explicitly allowed as well (owner decision 2026-12-09, defence demo).
+  [ "${LAB_ENABLED:-false}" = false ] || [ "${LAB_ALLOW_CLOUD:-false}" = true ]     || { echo "[rbt2_start] MODE=cloud refuses LAB_ENABLED=$LAB_ENABLED (set LAB_ALLOW_CLOUD=true too)"; exit 2; }
   if is_local_host "$WARO_MQTT_HOST"; then echo "[rbt2_start] WARO_MQTT_HOST is a local/LAN address"; exit 2; fi
   [[ "$WARO_RECORDER_URL" == https://* ]] || { echo "[rbt2_start] WARO_RECORDER_URL must be https://"; exit 2; }
   RECORDER_HOST="${WARO_RECORDER_URL#https://}"; RECORDER_HOST="${RECORDER_HOST%%[/:]*}"
